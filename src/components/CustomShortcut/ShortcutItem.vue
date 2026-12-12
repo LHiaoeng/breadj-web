@@ -14,6 +14,7 @@ const props = defineProps<Props>()
 const emit = defineEmits(['click', 'edit', 'delete', 'dragstart', 'dragover', 'drop', 'dragend'])
 
 const visible = ref<boolean>(false)
+const menuOpen = ref(false)
 
 const handleClick = () => {
     if (props.isAddButton) {
@@ -122,9 +123,15 @@ const handleVisibleChange = (bool: boolean) => {
             <div
                 v-if="!isAddButton && shortcut"
                 class="shortcut-actions"
+                :class="{ 'menu-open': menuOpen }"
                 :title="`可对“${shortcut.title}”快捷方式执行的更多操作`"
             >
-                <a-dropdown :trigger="['click']" :menu="{ items, onClick: handleMenuClick }">
+                <a-dropdown
+                    v-model:open="menuOpen"
+                    :trigger="['click']"
+                    :menu="{ items }"
+                    @menu-click="handleMenuClick"
+                >
                     <a-button
                         @click.stop.prevent
                         shape="circle"
@@ -172,9 +179,6 @@ $iconWidth: calc(var(--controlHeight) * 1px);
     &:hover {
         border-color: var(--primaryColor);
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-        .shortcut-actions {
-            display: block;
-        }
     }
 
     &.add-shortcut {
@@ -231,11 +235,16 @@ $iconWidth: calc(var(--controlHeight) * 1px);
         position: absolute;
         top: 4px;
         right: 4px;
-        display: none;
+        visibility: hidden;
 
         button {
             font-size: 12px;
         }
+    }
+
+    &:hover .shortcut-actions,
+    .shortcut-actions.menu-open {
+        visibility: visible;
     }
 }
 
@@ -254,7 +263,7 @@ $iconWidth: calc(var(--controlHeight) * 1px);
         .shortcut-actions {
             top: 2px;
             right: 2px;
-            display: block;
+            visibility: visible;
             opacity: 0.72;
         }
     }
