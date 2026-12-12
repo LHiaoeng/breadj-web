@@ -210,7 +210,7 @@ function normalizeTileSize(raw: unknown): LcuTileSize {
 
 /**
  * 可选拉取 Riot 原生 shoppefront 元数据（storeOrder + overrideTileSize + 官方贴图），
- * 失败时返回空 Map，自动降级至 breadj-client-web 自身数据，不影响渲染。
+ * 失败时返回空 Map，自动降级至 breadj-web 自身数据，不影响渲染。
  */
 export async function fetchBuguoguoLayoutMeta(): Promise<Map<string, LcuItemMeta>> {
     const metaMap = new Map<string, LcuItemMeta>()

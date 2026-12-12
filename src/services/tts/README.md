@@ -82,7 +82,7 @@ Edge TTS 服务支持以下配置项：
 
 ### 1. 在配置对象中添加新的服务提供者
 
-在 [types.ts](file:///F:/webProject/breadj-client-web/src/services/tts/types.ts) 文件中，将新的服务添加到 [TTSServiceProviders](file:///F:/webProject/breadj-client-web/src/services/tts/types.ts#L52-L64) 对象中：
+在 [types.ts](./types.ts) 文件中，将新的服务添加到 [TTSServiceProviders](./types.ts#L52-L64) 对象中：
 
 ```typescript
 export const TTSServiceProviders = {
@@ -150,7 +150,7 @@ export default newTtsService
 
 ### 3. 在主入口文件中导出服务
 
-在 [index.ts](file:///F:/webProject/breadj-client-web/src/services/tts/index.ts) 文件中导出新服务：
+在 [index.ts](./index.ts) 文件中导出新服务：
 
 ```typescript
 export * from './gbase'
@@ -162,7 +162,7 @@ export * from './newService'
 
 ### 4. 在 GlobalTTSService 类中添加处理逻辑
 
-在 [index.ts](file:///F:/webProject/breadj-client-web/src/services/tts/index.ts) 文件的 `GlobalTTSService` 类中添加对应的服务处理逻辑：
+在 [index.ts](./index.ts) 文件的 `GlobalTTSService` 类中添加对应的服务处理逻辑：
 
 ```typescript
 class GlobalTTSService {
@@ -196,7 +196,7 @@ class GlobalTTSService {
 
 ## 配置默认服务
 
-可以通过修改 [types.ts](file:///F:/webProject/breadj-client-web/src/services/tts/types.ts) 文件中的 `DEFAULT_TTS_PROVIDER` 常量来更改默认服务：
+可以通过修改 [types.ts](./types.ts) 文件中的 `DEFAULT_TTS_PROVIDER` 常量来更改默认服务：
 
 ```typescript
 // 将默认服务更改为新服务
