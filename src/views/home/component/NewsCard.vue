@@ -8,6 +8,7 @@ import getWeiboHot from '@/api/news/weibo'
 import { getBilibiliHot } from '@/api/news/bilibili'
 import { getDouyinHot } from '@/api/news/douyin'
 import getZhihuHot from '@/api/news/zhihu'
+import { getDoubanMovieHot } from '@/api/news/douban'
 import { useMainLayoutStore } from '@/store/modules/MainLayoutStore'
 import { storeToRefs } from 'pinia'
 import getLolAnnouncementNews from '@/api/news/lol'
@@ -69,6 +70,12 @@ const newsPlatforms = [
         tab: '知乎热榜',
         icon: 'icon-zhihu',
         fetchMethod: getZhihuHot
+    },
+    {
+        key: 'doubanMovie',
+        tab: '豆瓣电影',
+        icon: 'icon-doubanwang',
+        fetchMethod: getDoubanMovieHot
     }
 ]
 
@@ -428,7 +435,7 @@ onMounted(() => {
                                 {{ item.tag }}
                             </a-tag>
                             <a-popover
-                                v-if="key === 'zhihu'"
+                                v-if="key === 'zhihu' || (key === 'doubanMovie' && item.excerpt)"
                                 :title="item.title"
                                 :styles="{
                                     root: { maxWidth: 'min(520px, calc(100vw - 24px))' },

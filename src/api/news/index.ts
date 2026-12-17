@@ -11,6 +11,7 @@ interface newsResponse {
     mobileUrl: string
     num: string // 热度
     excerpt: string // 描述/摘要
+    cover?: string // 封面
     timestamp: number // 时间戳
     tagIds: string
     tag: string
