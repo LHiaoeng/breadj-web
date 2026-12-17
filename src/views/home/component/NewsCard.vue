@@ -838,11 +838,11 @@ onBeforeUnmount(() => {
                 </p>
 
                 <a-button
-                    v-if="getItemHref(previewItem, true)"
+                    v-if="getItemHref(previewItem, isMobile)"
                     type="primary"
                     block
                     class="mobile-sheet-cta"
-                    :href="getItemHref(previewItem, true)"
+                    :href="getItemHref(previewItem, isMobile)"
                     target="_blank"
                     rel="noopener noreferrer"
                 >
