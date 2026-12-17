@@ -32,13 +32,15 @@ import {
 import getHupuLolNews from '@/api/news/hupu'
 import {
     buildProxyImageUrl,
+    collectDoubanFilterTags,
     formatCompactCount,
     formatCompactZhihuHot,
     formatDisplayDate,
     getDoubanScoreClass,
     getDoubanTags,
     getItemHref,
-    hasDetailPreview
+    hasDetailPreview,
+    hasDoubanTag
 } from './newsCardHelpers'
 
 const mainLayoutStore = useMainLayoutStore()
@@ -110,7 +112,18 @@ const updateTouchCapability = () => {
 }
 
 const useSheetPreview = computed(() => isMobile.value || isTouchDevice.value)
-const listHeight = computed(() => (isMobile.value ? 132 : 140))
+const selectedDoubanTag = ref('')
+const doubanFilterTags = computed(() =>
+    collectDoubanFilterTags(contentList.doubanMovie || [])
+)
+const showDoubanFilterBar = computed(
+    () => key.value === 'doubanMovie' && doubanFilterTags.value.length > 1
+)
+const listHeight = computed(() => {
+    const baseHeight = isMobile.value ? 132 : 140
+    if (!showDoubanFilterBar.value) return baseHeight
+    return baseHeight - (isMobile.value ? 34 : 30)
+})
 const listyStyles = computed(() => ({
     item: {
         paddingBlock: isMobile.value ? '7px' : '6px',
@@ -152,10 +165,24 @@ const currentPlatformLabel = computed(
     () => newsPlatforms.find((p) => p.key === key.value)?.tab || '资讯'
 )
 
+watch(doubanFilterTags, (tags) => {
+    if (selectedDoubanTag.value && !tags.includes(selectedDoubanTag.value)) {
+        selectedDoubanTag.value = ''
+    }
+})
+
+const selectDoubanTag = (tag: string) => {
+    selectedDoubanTag.value = selectedDoubanTag.value === tag ? '' : tag
+    backTop()
+}
+
 const currentItems = computed(() => {
     const rawList = contentList[key.value] || []
-    const list =
+    let list =
         key.value === 'lolMythicShop' ? rawList.filter((entry) => entry.type === 'item') : rawList
+    if (key.value === 'doubanMovie' && selectedDoubanTag.value) {
+        list = list.filter((entry) => hasDoubanTag(entry, selectedDoubanTag.value))
+    }
     return list.map((item, idx) => ({
         ...item,
         _rank: idx + 1
@@ -406,6 +433,34 @@ onBeforeUnmount(() => {
                 </a-space>
             </template>
 
+            <div
+                v-if="showDoubanFilterBar"
+                class="news-filter-bar"
+                role="toolbar"
+                aria-label="豆瓣电影标签筛选"
+            >
+                <button
+                    type="button"
+                    class="filter-chip"
+                    :class="{ 'is-active': !selectedDoubanTag }"
+                    :aria-pressed="!selectedDoubanTag"
+                    @click="selectDoubanTag('')"
+                >
+                    全部
+                </button>
+                <button
+                    v-for="tag in doubanFilterTags"
+                    :key="tag"
+                    type="button"
+                    class="filter-chip"
+                    :class="{ 'is-active': selectedDoubanTag === tag }"
+                    :aria-pressed="selectedDoubanTag === tag"
+                    @click="selectDoubanTag(tag)"
+                >
+                    {{ tag }}
+                </button>
+            </div>
+
             <a-empty
                 v-if="!loading && currentItems.length === 0"
                 :image="simpleEmptyImage"
@@ -513,12 +568,13 @@ onBeforeUnmount(() => {
                                 {{ item.tag }}
                             </a-tag>
 
-                            <!-- 豆瓣电影状态标签（移动端仅展示首个标签避免挤压片名） -->
+                            <!-- 豆瓣电影状态标签（行内限量展示避免挤压片名，完整标签在详情卡查看） -->
                             <template v-if="key === 'doubanMovie' && item.tagIds">
                                 <a-tag
-                                    v-for="(tag, tagIdx) in isMobile
-                                        ? getDoubanTags(item.tagIds).slice(0, 1)
-                                        : getDoubanTags(item.tagIds)"
+                                    v-for="(tag, tagIdx) in getDoubanTags(item.tagIds).slice(
+                                        0,
+                                        isMobile ? 1 : 2
+                                    )"
                                     :key="tagIdx"
                                     class="news-tag"
                                     :color="tag.color"
@@ -891,6 +947,54 @@ onBeforeUnmount(() => {
         flex-shrink: 0;
     }
 
+    .news-filter-bar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        height: 30px;
+        padding: 0 14px;
+        overflow-x: auto;
+        border-bottom: 1px solid var(--colorBorderSecondary);
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+
+        .filter-chip {
+            flex-shrink: 0;
+            height: 20px;
+            padding: 0 8px;
+            color: var(--colorTextSecondary);
+            font-size: 11px;
+            line-height: 18px;
+            white-space: nowrap;
+            background: transparent;
+            border: 1px solid var(--colorBorderSecondary);
+            border-radius: 999px;
+            cursor: pointer;
+            transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+
+            &:hover {
+                color: var(--primaryColor);
+                border-color: var(--primaryColor);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--primaryColor);
+                outline-offset: 1px;
+            }
+
+            &.is-active {
+                color: #fff;
+                background: var(--primaryColor);
+                border-color: var(--primaryColor);
+            }
+        }
+    }
+
     .news-empty {
         margin-block: 24px;
     }
@@ -1161,7 +1265,8 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .news-card .item-content .news-title-link {
+    .news-card .item-content .news-title-link,
+    .news-card .news-filter-bar .filter-chip {
         transition: none;
     }
 }
@@ -1182,6 +1287,18 @@ onBeforeUnmount(() => {
 
             :deep(.ant-tabs-tab + .ant-tabs-tab) {
                 margin-inline-start: 14px;
+            }
+        }
+
+        .news-filter-bar {
+            height: 34px;
+            padding: 0 10px;
+
+            .filter-chip {
+                height: 24px;
+                padding: 0 10px;
+                font-size: 12px;
+                line-height: 22px;
             }
         }
 

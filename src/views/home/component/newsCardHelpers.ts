@@ -6,10 +6,15 @@ export interface TagBadge {
 }
 
 const DOUBAN_TAG_COLOR_MAP: Record<string, string> = {
+    实时热门: 'volcano',
+    热门: 'geekblue',
+    新片榜: 'magenta',
     新片: 'orange',
     可播: 'green',
     可购票: 'blue'
 }
+
+const DOUBAN_TAG_ORDER = ['实时热门', '热门', '新片榜', '新片', '可播', '可购票']
 
 export const normalizeImageUrl = (rawUrl?: string): string => {
     const trimmed = (rawUrl || '').trim()
@@ -87,6 +92,29 @@ export const getDoubanTags = (tagIds?: string): TagBadge[] => {
             text,
             color: DOUBAN_TAG_COLOR_MAP[text] || 'default'
         }))
+}
+
+export const collectDoubanFilterTags = (items: any[]): string[] => {
+    const tagSet = new Set<string>()
+    items.forEach((item) => {
+        getDoubanTags(item?.tagIds).forEach((tag) => {
+            tagSet.add(tag.text)
+        })
+    })
+    const ordered: string[] = []
+    DOUBAN_TAG_ORDER.forEach((tag) => {
+        if (tagSet.has(tag)) {
+            ordered.push(tag)
+            tagSet.delete(tag)
+        }
+    })
+    tagSet.forEach((extra) => ordered.push(extra))
+    return ordered
+}
+
+export const hasDoubanTag = (item: any, targetTag: string): boolean => {
+    if (!targetTag) return true
+    return getDoubanTags(item?.tagIds).some((tag) => tag.text === targetTag)
 }
 
 export const formatDisplayDate = (timestamp?: number, compact = false): string => {
