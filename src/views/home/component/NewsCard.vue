@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Empty, useBreakpoint } from 'antdv-next'
 import type { ListyRef } from 'antdv-next'
-import { ArrowsAltOutlined, ReloadOutlined, VerticalAlignTopOutlined } from '@antdv-next/icons'
+import {
+    ArrowsAltOutlined,
+    ExportOutlined,
+    EyeOutlined,
+    FireOutlined,
+    InfoCircleOutlined,
+    MessageOutlined,
+    ReloadOutlined,
+    StarFilled,
+    VerticalAlignTopOutlined
+} from '@antdv-next/icons'
 import IconFont from '@/components/common/IconFont'
 import getWeiboHot from '@/api/news/weibo'
 import { getBilibiliHot } from '@/api/news/bilibili'
@@ -13,7 +23,6 @@ import { useMainLayoutStore } from '@/store/modules/MainLayoutStore'
 import { storeToRefs } from 'pinia'
 import getLolAnnouncementNews from '@/api/news/lol'
 import { getMythicShopV2 } from '@/api/lol/mythicShop'
-import dayjs from 'dayjs'
 import { useRouter } from 'vue-router'
 import {
     formatMythicShopDataForNewsCard,
@@ -21,6 +30,16 @@ import {
     getItemTagConfig
 } from '@/views/lol/mythicShop/helpers'
 import getHupuLolNews from '@/api/news/hupu'
+import {
+    buildProxyImageUrl,
+    formatCompactCount,
+    formatCompactZhihuHot,
+    formatDisplayDate,
+    getDoubanScoreClass,
+    getDoubanTags,
+    getItemHref,
+    hasDetailPreview
+} from './newsCardHelpers'
 
 const mainLayoutStore = useMainLayoutStore()
 const router = useRouter()
@@ -81,10 +100,20 @@ const newsPlatforms = [
 
 const screens = useBreakpoint()
 const isMobile = computed(() => !screens.value.md)
-const listHeight = computed(() => (isMobile.value ? 124 : 136))
+const isDesktop = computed(() => Boolean(screens.value.lg))
+
+// 区分触屏/无 hover 设备（手机、iPad、平板）与桌面键鼠设备，避免平板端无法触发 hover Popover
+const isTouchDevice = ref(false)
+let touchMediaQuery: MediaQueryList | null = null
+const updateTouchCapability = () => {
+    isTouchDevice.value = Boolean(touchMediaQuery?.matches)
+}
+
+const useSheetPreview = computed(() => isMobile.value || isTouchDevice.value)
+const listHeight = computed(() => (isMobile.value ? 132 : 140))
 const listyStyles = computed(() => ({
     item: {
-        paddingBlock: '6px',
+        paddingBlock: isMobile.value ? '7px' : '6px',
         paddingInline: isMobile.value ? '10px' : '14px'
     }
 }))
@@ -103,11 +132,25 @@ const tabList = newsPlatforms.map((platform) => ({
 }))
 
 const contentList = reactive<Record<string, any[]>>({})
+const brokenCovers = reactive<Record<string, boolean>>({})
 
 const key = ref(newsPlatforms[0].key)
 const loading = ref(false)
 let requestSeq = 0
 const simpleEmptyImage = Empty.PRESENTED_IMAGE_SIMPLE
+
+const previewOpen = ref(false)
+const previewItem = ref<any>(null)
+
+watch(useSheetPreview, (useSheet) => {
+    if (!useSheet) {
+        previewOpen.value = false
+    }
+})
+
+const currentPlatformLabel = computed(
+    () => newsPlatforms.find((p) => p.key === key.value)?.tab || '资讯'
+)
 
 const currentItems = computed(() => {
     const rawList = contentList[key.value] || []
@@ -128,6 +171,25 @@ const getRankClass = (rank: number) => {
     return ''
 }
 
+const getCoverProxyUrl = (cover?: string) => {
+    if (!cover || brokenCovers[cover]) return ''
+    return buildProxyImageUrl(cover)
+}
+
+const handleCoverError = (cover?: string) => {
+    if (cover) {
+        brokenCovers[cover] = true
+    }
+}
+
+const openMobilePreview = (item: any) => {
+    previewItem.value = item
+    previewOpen.value = true
+}
+
+const isHotSearchTab = (tabKey: string) =>
+    tabKey === 'weibo' || tabKey === 'bilibili' || tabKey === 'douyin'
+
 /**
  * 新闻类型数据存放
  * 有5种样式,
@@ -138,7 +200,7 @@ const getRankClass = (rank: number) => {
  * 5 tutorial 教学 ->分配给教学及下列
  * 若资讯里出现视频标签,也就是去往视频中心的,就默认使用video.
  * */
-const lolTagIdsTagsKey = {
+const lolTagIdsTagsKey: Record<string, { n_tag: string; n_class: string; c_tag: string }> = {
     ndefault: { n_tag: '默认', n_class: 'news', c_tag: '新闻' },
     video: { n_tag: '带视频id', n_class: 'amusement', c_tag: '视频' },
     1253: { n_tag: '视频', n_class: 'amusement', c_tag: '视频' },
@@ -198,6 +260,14 @@ const getItemTags = (categoryType: string, isChromas?: string) => {
     return getItemTagConfig(categoryType, isChromas)
 }
 
+const getLolTagColor = (tag?: string) => {
+    if (tag === '视频') return 'orange'
+    if (tag === '新闻') return 'green'
+    if (tag === '赛事') return 'purple'
+    if (tag === '教学') return 'cyan'
+    return 'blue'
+}
+
 // 通用的新闻获取方法
 const fetchNews = async (platformKey: string) => {
     const platform = newsPlatforms.find((p) => p.key === platformKey)
@@ -215,14 +285,12 @@ const fetchNews = async (platformKey: string) => {
         let nextItems: any[] = []
         if (platformKey === 'lol' && Array.isArray(ret.data)) {
             nextItems = ret.data.map((tempOne) => {
-                // 计算tag样式,遍历查找sTagIds数组里的id
                 let backKey = lolTagIdsTagsKey.ndefault
 
                 if (tempOne.vid) {
                     backKey = lolTagIdsTagsKey.video
                 } else if (tempOne.tagIds) {
                     const sTagIdsArray = tempOne.tagIds.split(',')
-                    // 从后往前查找匹配的tag key
                     for (let i2 = sTagIdsArray.length - 1; i2 >= 0; i2 -= 1) {
                         const temp = lolTagIdsTagsKey[sTagIdsArray[i2]]
                         if (temp) {
@@ -232,13 +300,11 @@ const fetchNews = async (platformKey: string) => {
                     }
                 }
 
-                // 创建新对象而不是修改原对象属性
                 const newItem = {
                     ...tempOne,
                     tag: backKey.c_tag
                 }
 
-                // 如果是视频类型，更新URL为视频页面URL
                 if (backKey.c_tag === '视频') {
                     const videoPageUrl = `//lol.qq.com/v/v2/detail.shtml?docid=${tempOne.id}`
                     newItem.url = videoPageUrl
@@ -263,10 +329,6 @@ const fetchNews = async (platformKey: string) => {
     }
 }
 
-const formatTime = (timestamp: number) => {
-    return dayjs.unix(timestamp / 1000).format('YYYY-MM-DD')
-}
-
 const refreshNew = () => {
     fetchNews(key.value)
     backTop()
@@ -276,8 +338,8 @@ const onTabChange = (value: string, type: string) => {
     if (type === 'key') {
         key.value = value
     }
+    previewOpen.value = false
 
-    // 对所有标签页都检查数据，如果不存在或为空则获取数据
     if (!contentList[value] || contentList[value].length === 0) {
         fetchNews(value)
     }
@@ -286,7 +348,16 @@ const onTabChange = (value: string, type: string) => {
 }
 
 onMounted(() => {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        touchMediaQuery = window.matchMedia('(hover: none), (pointer: coarse)')
+        updateTouchCapability()
+        touchMediaQuery.addEventListener?.('change', updateTouchCapability)
+    }
     fetchNews(key.value)
+})
+
+onBeforeUnmount(() => {
+    touchMediaQuery?.removeEventListener?.('change', updateTouchCapability)
 })
 </script>
 
@@ -351,6 +422,7 @@ onMounted(() => {
                 :styles="listyStyles"
             >
                 <template #itemRender="item">
+                    <!-- LOL神话商店 -->
                     <a-flex
                         v-if="key === 'lolMythicShop'"
                         align="center"
@@ -374,19 +446,25 @@ onMounted(() => {
                                         : 'blue'
                                 "
                             >
-                                {{ item.groupName }}
+                                {{
+                                    isMobile
+                                        ? (item.groupName || '').replace('轮换', '')
+                                        : item.groupName
+                                }}
                             </a-tag>
-                            <a-tag
-                                v-for="(tag, tagIndex) in getItemTags(
-                                    item.categoryType,
-                                    item.isChromas
-                                )"
-                                :key="tagIndex"
-                                class="news-tag"
-                                :color="tag.color"
-                            >
-                                {{ tag.text }}
-                            </a-tag>
+                            <template v-if="!isMobile">
+                                <a-tag
+                                    v-for="(tag, tagIndex) in getItemTags(
+                                        item.categoryType,
+                                        item.isChromas
+                                    )"
+                                    :key="tagIndex"
+                                    class="news-tag"
+                                    :color="tag.color"
+                                >
+                                    {{ tag.text }}
+                                </a-tag>
+                            </template>
                             <a
                                 href="javascript:void(0)"
                                 class="news-title-link"
@@ -396,7 +474,7 @@ onMounted(() => {
                                 {{ item.title }}
                             </a>
                         </a-flex>
-                        <a-space :size="10" class="news-item-actions">
+                        <a-space :size="isMobile ? 6 : 10" class="news-item-actions">
                             <span class="meta-item mythic-price" :title="`${item.price}神话精粹`">
                                 <span class="icon">
                                     <img
@@ -407,9 +485,13 @@ onMounted(() => {
                                 </span>
                                 <span>{{ item.price }}</span>
                             </span>
-                            <span class="meta-item">剩余 {{ item.timeUntilRefresh }}</span>
+                            <span v-if="!isMobile" class="meta-item"
+                                >剩余 {{ item.timeUntilRefresh }}</span
+                            >
                         </a-space>
                     </a-flex>
+
+                    <!-- 通用热点行（豆瓣电影 / 知乎 / 微博 / B站 / 抖音 / LOL公告 / 虎扑LOL） -->
                     <a-flex
                         v-else
                         align="center"
@@ -421,73 +503,354 @@ onMounted(() => {
                             <span class="rank" :class="getRankClass(item._rank)">{{
                                 item._rank
                             }}</span>
+
+                            <!-- LOL公告标签 -->
                             <a-tag
                                 v-if="key === 'lol' && item.tag"
                                 class="news-tag"
-                                :color="
-                                    item.tag === '视频'
-                                        ? 'orange'
-                                        : item.tag === '新闻'
-                                        ? 'green'
-                                        : 'blue'
-                                "
+                                :color="getLolTagColor(item.tag)"
                             >
                                 {{ item.tag }}
                             </a-tag>
+
+                            <!-- 豆瓣电影状态标签（移动端仅展示首个标签避免挤压片名） -->
+                            <template v-if="key === 'doubanMovie' && item.tagIds">
+                                <a-tag
+                                    v-for="(tag, tagIdx) in isMobile
+                                        ? getDoubanTags(item.tagIds).slice(0, 1)
+                                        : getDoubanTags(item.tagIds)"
+                                    :key="tagIdx"
+                                    class="news-tag"
+                                    :color="tag.color"
+                                >
+                                    {{ tag.text }}
+                                </a-tag>
+                            </template>
+
+                            <!-- 键鼠桌面端：支持 hover + focus 富媒体 Popover -->
                             <a-popover
-                                v-if="key === 'zhihu' || (key === 'doubanMovie' && item.excerpt)"
-                                :title="item.title"
+                                v-if="!useSheetPreview && hasDetailPreview(key, item)"
+                                :trigger="['hover', 'focus']"
+                                :mouse-enter-delay="0.2"
+                                placement="topLeft"
                                 :styles="{
-                                    root: { maxWidth: 'min(520px, calc(100vw - 24px))' },
-                                    container: { maxHeight: '300px', overflow: 'auto' }
+                                    root: { maxWidth: 'min(420px, calc(100vw - 24px))' },
+                                    container: { maxHeight: '320px', overflow: 'auto' }
                                 }"
                             >
                                 <template #content>
-                                    {{ item.excerpt || '暂无摘要' }}
+                                    <!-- 豆瓣电影富媒体卡 -->
+                                    <div v-if="key === 'doubanMovie'" class="preview-movie">
+                                        <img
+                                            v-if="getCoverProxyUrl(item.cover)"
+                                            class="preview-poster"
+                                            :src="getCoverProxyUrl(item.cover)"
+                                            :alt="item.title"
+                                            loading="lazy"
+                                            @error="handleCoverError(item.cover)"
+                                        />
+                                        <div class="preview-body">
+                                            <div class="preview-title">{{ item.title }}</div>
+                                            <div class="preview-meta-row">
+                                                <span
+                                                    v-if="item.num"
+                                                    class="douban-score-pill"
+                                                    :class="getDoubanScoreClass(item.num)"
+                                                >
+                                                    <StarFilled />
+                                                    <span>{{ item.num }}</span>
+                                                </span>
+                                                <span v-if="item.replies" class="preview-sub-meta">
+                                                    {{ item.replies }}
+                                                </span>
+                                                <a-tag
+                                                    v-for="(tag, idx) in getDoubanTags(item.tagIds)"
+                                                    :key="idx"
+                                                    class="news-tag"
+                                                    :color="tag.color"
+                                                >
+                                                    {{ tag.text }}
+                                                </a-tag>
+                                            </div>
+                                            <p v-if="item.excerpt" class="preview-excerpt">
+                                                {{ item.excerpt }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <!-- 知乎 / LOL公告 / 虎扑LOL 富媒体卡 -->
+                                    <div v-else class="preview-rich">
+                                        <img
+                                            v-if="getCoverProxyUrl(item.cover)"
+                                            class="preview-banner"
+                                            :src="getCoverProxyUrl(item.cover)"
+                                            :alt="item.title"
+                                            loading="lazy"
+                                            @error="handleCoverError(item.cover)"
+                                        />
+                                        <div class="preview-title">{{ item.title }}</div>
+                                        <div class="preview-meta-row">
+                                            <span v-if="item.author" class="preview-sub-meta">
+                                                {{ item.author }}
+                                            </span>
+                                            <span v-if="item.replies" class="preview-sub-meta">
+                                                <MessageOutlined v-if="key === 'hupuLolNews'" />
+                                                {{
+                                                    key === 'hupuLolNews'
+                                                        ? `${item.replies} 回复`
+                                                        : item.replies
+                                                }}
+                                            </span>
+                                            <span
+                                                v-if="formatCompactCount(item.num)"
+                                                class="preview-sub-meta"
+                                            >
+                                                {{
+                                                    key === 'hupuLolNews' || key === 'lol'
+                                                        ? `${formatCompactCount(item.num)} 浏览`
+                                                        : formatCompactCount(item.num)
+                                                }}
+                                            </span>
+                                            <span v-if="item.timestamp" class="preview-sub-meta">
+                                                {{ formatDisplayDate(item.timestamp) }}
+                                            </span>
+                                        </div>
+                                        <p v-if="item.excerpt" class="preview-excerpt">
+                                            {{ item.excerpt }}
+                                        </p>
+                                    </div>
                                 </template>
                                 <a
                                     class="news-title-link"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    :href="item.url"
+                                    :href="getItemHref(item, false)"
                                     :title="item.title"
                                 >
                                     {{ item.title }}
                                 </a>
                             </a-popover>
+
+                            <!-- 移动端或无富预览条目：直接链接 -->
                             <a
                                 v-else
                                 class="news-title-link"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                :href="item.url"
+                                :href="getItemHref(item, isMobile)"
                                 :title="item.title"
                             >
                                 {{ item.title }}
                             </a>
-                            <span v-if="item.extra?.icon?.url" class="hot-badge-icon" :class="key">
-                                <img
-                                    :src="`/rest/proxy/proxy-image?url=${item.extra?.icon?.url}`"
-                                    alt=""
-                                />
+
+                            <span
+                                v-if="buildProxyImageUrl(item.extra?.icon?.url)"
+                                class="hot-badge-icon"
+                                :class="key"
+                            >
+                                <img :src="buildProxyImageUrl(item.extra?.icon?.url)" alt="" />
                             </span>
                         </a-flex>
-                        <a-space
-                            v-if="item.replies || item.num || item.timestamp"
-                            :size="8"
-                            class="news-item-actions"
-                        >
-                            <span v-if="item.replies || item.num" class="meta-item">
-                                {{ item.replies ? `${item.replies} / ` : '' }}{{ item.num }}
-                            </span>
-                            <span v-if="item.timestamp" class="meta-item">
-                                {{ formatTime(item.timestamp) }}
-                            </span>
+
+                        <!-- 右侧指标区（按平台定制 + 移动端精简） -->
+                        <a-space :size="isMobile ? 4 : 8" class="news-item-actions">
+                            <!-- 豆瓣电影：星标分级评分 + 桌面端评价人数 -->
+                            <template v-if="key === 'doubanMovie'">
+                                <span
+                                    v-if="item.num"
+                                    class="douban-score-pill"
+                                    :class="getDoubanScoreClass(item.num)"
+                                >
+                                    <StarFilled />
+                                    <span>{{ item.num }}</span>
+                                </span>
+                                <span v-if="isDesktop && item.replies" class="meta-item">
+                                    {{ item.replies }}
+                                </span>
+                            </template>
+
+                            <!-- 知乎热榜：热度 -->
+                            <template v-else-if="key === 'zhihu'">
+                                <span
+                                    v-if="item.num"
+                                    class="meta-item"
+                                    :class="{ 'hot-top': item._rank <= 3 }"
+                                >
+                                    <FireOutlined class="meta-icon" />
+                                    <span>{{ formatCompactZhihuHot(item.num, isMobile) }}</span>
+                                </span>
+                            </template>
+
+                            <!-- 微博 / B站 / 抖音：格式化紧凑热度 -->
+                            <template v-else-if="isHotSearchTab(key)">
+                                <span
+                                    v-if="formatCompactCount(item.num)"
+                                    class="meta-item"
+                                    :class="{ 'hot-top': item._rank <= 3 }"
+                                >
+                                    <FireOutlined class="meta-icon" />
+                                    <span>{{ formatCompactCount(item.num) }}</span>
+                                </span>
+                            </template>
+
+                            <!-- 虎扑LOL热榜：回复数 + 桌面端浏览量与日期 -->
+                            <template v-else-if="key === 'hupuLolNews'">
+                                <span v-if="item.replies" class="meta-item" title="回复数">
+                                    <MessageOutlined class="meta-icon" />
+                                    <span>{{ item.replies }}</span>
+                                </span>
+                                <span
+                                    v-if="!isMobile && formatCompactCount(item.num)"
+                                    class="meta-item"
+                                    title="浏览量"
+                                >
+                                    <EyeOutlined class="meta-icon" />
+                                    <span>{{ formatCompactCount(item.num) }}</span>
+                                </span>
+                                <span v-if="isDesktop && item.timestamp" class="meta-item">
+                                    {{ formatDisplayDate(item.timestamp) }}
+                                </span>
+                            </template>
+
+                            <!-- LOL公告：桌面端浏览量 + 日期（移动端短日期） -->
+                            <template v-else-if="key === 'lol'">
+                                <span
+                                    v-if="isDesktop && formatCompactCount(item.num)"
+                                    class="meta-item"
+                                    title="浏览量"
+                                >
+                                    <EyeOutlined class="meta-icon" />
+                                    <span>{{ formatCompactCount(item.num) }}</span>
+                                </span>
+                                <span v-if="item.timestamp" class="meta-item">
+                                    {{ formatDisplayDate(item.timestamp, isMobile) }}
+                                </span>
+                            </template>
+
+                            <!-- 触屏/小屏设备（手机、iPad/平板）详情抽屉按钮 -->
+                            <a-button
+                                v-if="useSheetPreview && hasDetailPreview(key, item)"
+                                type="text"
+                                size="small"
+                                class="mobile-preview-btn"
+                                aria-label="查看详情"
+                                @click.stop="openMobilePreview(item)"
+                            >
+                                <InfoCircleOutlined />
+                            </a-button>
                         </a-space>
                     </a-flex>
                 </template>
             </a-listy>
         </a-card>
+
+        <!-- 触屏/小屏底部详情抽屉（手机全宽、平板居中，替代无 hover 的 Popover） -->
+        <a-drawer
+            v-if="useSheetPreview"
+            v-model:open="previewOpen"
+            placement="bottom"
+            height="auto"
+            :title="currentPlatformLabel"
+            :styles="{
+                wrapper: { maxHeight: '78dvh' },
+                content: { borderRadius: '16px 16px 0 0' },
+                header: { padding: '12px 16px' },
+                body: { padding: '14px 16px calc(16px + env(safe-area-inset-bottom, 0px))' }
+            }"
+        >
+            <div v-if="previewItem" class="mobile-sheet-content">
+                <div v-if="key === 'doubanMovie'" class="preview-movie">
+                    <img
+                        v-if="getCoverProxyUrl(previewItem.cover)"
+                        class="preview-poster is-mobile"
+                        :src="getCoverProxyUrl(previewItem.cover)"
+                        :alt="previewItem.title"
+                        @error="handleCoverError(previewItem.cover)"
+                    />
+                    <div class="preview-body">
+                        <div class="preview-title is-mobile">{{ previewItem.title }}</div>
+                        <div class="preview-meta-row">
+                            <span
+                                v-if="previewItem.num"
+                                class="douban-score-pill"
+                                :class="getDoubanScoreClass(previewItem.num)"
+                            >
+                                <StarFilled />
+                                <span>{{ previewItem.num }}</span>
+                            </span>
+                            <span v-if="previewItem.replies" class="preview-sub-meta">
+                                {{ previewItem.replies }}
+                            </span>
+                        </div>
+                        <div
+                            v-if="getDoubanTags(previewItem.tagIds).length"
+                            class="preview-meta-row"
+                        >
+                            <a-tag
+                                v-for="(tag, idx) in getDoubanTags(previewItem.tagIds)"
+                                :key="idx"
+                                class="news-tag"
+                                :color="tag.color"
+                            >
+                                {{ tag.text }}
+                            </a-tag>
+                        </div>
+                    </div>
+                </div>
+                <div v-else class="preview-rich">
+                    <img
+                        v-if="getCoverProxyUrl(previewItem.cover)"
+                        class="preview-banner is-mobile"
+                        :src="getCoverProxyUrl(previewItem.cover)"
+                        :alt="previewItem.title"
+                        @error="handleCoverError(previewItem.cover)"
+                    />
+                    <div class="preview-title is-mobile">{{ previewItem.title }}</div>
+                    <div class="preview-meta-row">
+                        <span v-if="previewItem.author" class="preview-sub-meta">
+                            {{ previewItem.author }}
+                        </span>
+                        <span v-if="previewItem.replies" class="preview-sub-meta">
+                            {{
+                                key === 'hupuLolNews'
+                                    ? `${previewItem.replies} 回复`
+                                    : previewItem.replies
+                            }}
+                        </span>
+                        <span
+                            v-if="formatCompactCount(previewItem.num)"
+                            class="preview-sub-meta"
+                        >
+                            {{
+                                key === 'hupuLolNews' || key === 'lol'
+                                    ? `${formatCompactCount(previewItem.num)} 浏览`
+                                    : formatCompactCount(previewItem.num)
+                            }}
+                        </span>
+                        <span v-if="previewItem.timestamp" class="preview-sub-meta">
+                            {{ formatDisplayDate(previewItem.timestamp) }}
+                        </span>
+                    </div>
+                </div>
+
+                <p v-if="previewItem.excerpt" class="preview-excerpt is-mobile">
+                    {{ previewItem.excerpt }}
+                </p>
+
+                <a-button
+                    v-if="getItemHref(previewItem, true)"
+                    type="primary"
+                    block
+                    class="mobile-sheet-cta"
+                    :href="getItemHref(previewItem, true)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <template #icon><ExportOutlined /></template>
+                    前往查看原文
+                </a-button>
+            </div>
+        </a-drawer>
     </div>
 </template>
 
@@ -570,14 +933,6 @@ onMounted(() => {
             }
         }
 
-        .news-tag {
-            flex-shrink: 0;
-            margin-inline-end: 0;
-            padding-inline: 6px;
-            font-size: 11px;
-            line-height: 18px;
-        }
-
         .news-title-link {
             flex: 0 1 auto;
             min-width: 0;
@@ -588,10 +943,21 @@ onMounted(() => {
             white-space: nowrap;
             text-overflow: ellipsis;
             cursor: pointer;
-            transition: color 0.18s ease;
+            transition: color 0.18s ease, opacity 0.15s ease;
+            -webkit-tap-highlight-color: transparent;
 
             &:hover {
                 color: var(--primaryColor);
+            }
+
+            &:active {
+                opacity: 0.72;
+            }
+
+            &:focus-visible {
+                border-radius: 4px;
+                outline: 2px solid var(--primaryColor);
+                outline-offset: 2px;
             }
         }
 
@@ -619,8 +985,18 @@ onMounted(() => {
 
         .meta-item {
             display: inline-flex;
-            gap: 4px;
+            gap: 3px;
             align-items: center;
+
+            &.hot-top {
+                color: #fa8c16;
+                font-weight: 500;
+            }
+        }
+
+        .meta-icon {
+            font-size: 11px;
+            opacity: 0.85;
         }
 
         .mythic-price {
@@ -638,6 +1014,155 @@ onMounted(() => {
                 height: 100%;
             }
         }
+
+        .mobile-preview-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            color: var(--colorTextSecondary);
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+    }
+}
+
+.news-tag {
+    flex-shrink: 0;
+    margin-inline-end: 0;
+    padding-inline: 6px;
+    font-size: 11px;
+    line-height: 18px;
+}
+
+.douban-score-pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 3px;
+    align-items: center;
+    padding: 1px 6px;
+    font-weight: 600;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+    border-radius: 999px;
+
+    &.score-high {
+        color: #fa8c16;
+        background: rgba(250, 140, 22, 0.14);
+    }
+
+    &.score-mid {
+        color: #d48806;
+        background: rgba(250, 173, 20, 0.14);
+    }
+
+    &.score-low {
+        color: var(--colorTextSecondary);
+        background: rgba(140, 140, 140, 0.12);
+    }
+}
+
+.preview-movie {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+
+    .preview-poster {
+        flex-shrink: 0;
+        width: 64px;
+        height: 92px;
+        object-fit: cover;
+        border-radius: 6px;
+
+        &.is-mobile {
+            width: 76px;
+            height: 108px;
+        }
+    }
+
+    .preview-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+}
+
+.preview-rich {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .preview-banner {
+        width: 100%;
+        max-height: 132px;
+        object-fit: cover;
+        border-radius: 6px;
+
+        &.is-mobile {
+            max-height: 168px;
+        }
+    }
+}
+
+.preview-title {
+    color: var(--colorText);
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.4;
+
+    &.is-mobile {
+        font-size: 15px;
+    }
+}
+
+.preview-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.preview-sub-meta {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+    color: var(--colorTextSecondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.preview-excerpt {
+    margin: 0;
+    color: var(--colorTextSecondary);
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: break-word;
+
+    &.is-mobile {
+        margin-top: 10px;
+        font-size: 13px;
+    }
+}
+
+.mobile-sheet-content {
+    display: flex;
+    flex-direction: column;
+    max-width: 560px;
+    margin-inline: auto;
+
+    .mobile-sheet-cta {
+        margin-top: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .news-card .item-content .news-title-link {
+        transition: none;
     }
 }
 
@@ -651,23 +1176,35 @@ onMounted(() => {
 
             :deep(.ant-tabs-tab) {
                 padding-block: 8px;
+                padding-inline: 2px;
                 font-size: 12px;
+            }
+
+            :deep(.ant-tabs-tab + .ant-tabs-tab) {
+                margin-inline-start: 14px;
             }
         }
 
         .news-row {
-            flex-wrap: wrap;
-            gap: 2px 8px;
+            flex-wrap: nowrap;
+            gap: 6px;
         }
 
         .item-content {
-            flex: 1 1 100%;
-            max-width: 100%;
+            flex: 1 1 auto;
+            gap: 5px;
+            min-width: 0;
 
             .rank {
                 width: 18px;
                 height: 18px;
                 font-size: 11px;
+            }
+
+            .news-tag {
+                padding-inline: 4px;
+                font-size: 10px;
+                line-height: 16px;
             }
 
             .news-title-link {
@@ -676,8 +1213,6 @@ onMounted(() => {
         }
 
         .news-item-actions {
-            margin-inline-start: auto;
-            padding-left: 24px;
             font-size: 11px;
         }
     }

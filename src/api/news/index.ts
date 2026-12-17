@@ -12,6 +12,7 @@ interface newsResponse {
     num: string // 热度
     excerpt: string // 描述/摘要
     cover?: string // 封面
+    author?: string // 作者
     timestamp: number // 时间戳
     tagIds: string
     tag: string
