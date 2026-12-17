@@ -120,7 +120,7 @@ const showDoubanFilterBar = computed(
     () => key.value === 'doubanMovie' && doubanFilterTags.value.length > 1
 )
 const listHeight = computed(() => {
-    const baseHeight = isMobile.value ? 132 : 140
+    const baseHeight = isMobile.value ? 156 : 140
     if (!showDoubanFilterBar.value) return baseHeight
     return baseHeight - (isMobile.value ? 34 : 30)
 })
@@ -395,7 +395,6 @@ onBeforeUnmount(() => {
             class="news-card-inner"
             :tab-list="tabList"
             :active-tab-key="key"
-            :loading="loading"
             :styles="{ body: { padding: 0, position: 'relative' } }"
             size="small"
             @tabChange="(tabKey) => onTabChange(tabKey, 'key')"
@@ -419,7 +418,7 @@ onBeforeUnmount(() => {
                         aria-label="刷新"
                         @click="refreshNew"
                     >
-                        <ReloadOutlined />
+                        <ReloadOutlined :spin="loading" />
                     </a-button>
                     <a-button
                         type="text"
@@ -461,8 +460,21 @@ onBeforeUnmount(() => {
                 </button>
             </div>
 
+            <div
+                v-if="loading && currentItems.length === 0"
+                class="news-skeleton"
+                :style="{ height: `${listHeight}px` }"
+                aria-busy="true"
+                aria-label="正在加载资讯"
+            >
+                <div v-for="n in 3" :key="n" class="news-skeleton-row">
+                    <span class="skeleton-rank" />
+                    <span class="skeleton-title" :class="`w-${n}`" />
+                    <span class="skeleton-meta" />
+                </div>
+            </div>
             <a-empty
-                v-if="!loading && currentItems.length === 0"
+                v-else-if="!loading && currentItems.length === 0"
                 :image="simpleEmptyImage"
                 description="暂无资讯数据"
                 class="news-empty"
@@ -952,9 +964,16 @@ onBeforeUnmount(() => {
         gap: 6px;
         align-items: center;
         height: 30px;
-        padding: 0 14px;
+        padding: 0 22px 0 14px;
         overflow-x: auto;
         border-bottom: 1px solid var(--colorBorderSecondary);
+        mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+        -webkit-mask-image: linear-gradient(
+            to right,
+            #000 0,
+            #000 calc(100% - 20px),
+            transparent 100%
+        );
         scrollbar-width: none;
 
         &::-webkit-scrollbar {
@@ -992,6 +1011,58 @@ onBeforeUnmount(() => {
                 background: var(--primaryColor);
                 border-color: var(--primaryColor);
             }
+        }
+    }
+
+    .news-skeleton {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-around;
+        padding: 4px 14px;
+        overflow: hidden;
+
+        .news-skeleton-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .skeleton-rank,
+        .skeleton-title,
+        .skeleton-meta {
+            display: inline-block;
+            background: var(--colorFillTertiary, rgba(140, 140, 140, 0.16));
+            border-radius: 4px;
+            animation: news-skeleton-pulse 1.4s ease-in-out infinite;
+        }
+
+        .skeleton-rank {
+            flex-shrink: 0;
+            width: 20px;
+            height: 20px;
+        }
+
+        .skeleton-title {
+            height: 14px;
+
+            &.w-1 {
+                width: 62%;
+            }
+
+            &.w-2 {
+                width: 48%;
+            }
+
+            &.w-3 {
+                width: 56%;
+            }
+        }
+
+        .skeleton-meta {
+            flex-shrink: 0;
+            width: 48px;
+            height: 14px;
+            margin-inline-start: auto;
         }
     }
 
@@ -1264,10 +1335,27 @@ onBeforeUnmount(() => {
     }
 }
 
+@keyframes news-skeleton-pulse {
+    0%,
+    100% {
+        opacity: 0.45;
+    }
+
+    50% {
+        opacity: 0.9;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .news-card .item-content .news-title-link,
     .news-card .news-filter-bar .filter-chip {
         transition: none;
+    }
+
+    .news-card .news-skeleton .skeleton-rank,
+    .news-card .news-skeleton .skeleton-title,
+    .news-card .news-skeleton .skeleton-meta {
+        animation: none;
     }
 }
 
@@ -1292,7 +1380,7 @@ onBeforeUnmount(() => {
 
         .news-filter-bar {
             height: 34px;
-            padding: 0 10px;
+            padding: 0 20px 0 10px;
 
             .filter-chip {
                 height: 24px;
@@ -1300,6 +1388,10 @@ onBeforeUnmount(() => {
                 font-size: 12px;
                 line-height: 22px;
             }
+        }
+
+        .news-skeleton {
+            padding: 4px 10px;
         }
 
         .news-row {
