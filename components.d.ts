@@ -81,6 +81,7 @@ declare module 'vue' {
     IconSelector: typeof import('./src/components/common/IconSelector.vue')['default']
     Index: typeof import('./src/components/weiboHotList/Index.vue')['default']
     LogoSvg: typeof import('./src/components/common/LogoSvg.vue')['default']
+    MiniProgramModal: typeof import('./src/components/common/MiniProgramModal.vue')['default']
     PlaceholderImage: typeof import('./src/components/common/PlaceholderImage.vue')['default']
     PreferenceManagement: typeof import('./src/components/SettingDrawer/components/PreferenceManagement.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

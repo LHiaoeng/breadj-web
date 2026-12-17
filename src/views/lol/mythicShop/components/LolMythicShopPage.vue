@@ -2,10 +2,16 @@
 import { computed, h, nextTick, onMounted, ref } from 'vue'
 import { BackTop as FloatBackTop, theme, useBreakpoint } from 'antdv-next'
 import type { AnchorProps, MenuProps } from 'antdv-next'
-import { ClockCircleOutlined, QuestionCircleOutlined, RedoOutlined } from '@antdv-next/icons'
+import {
+    ClockCircleOutlined,
+    QrcodeOutlined,
+    QuestionCircleOutlined,
+    RedoOutlined
+} from '@antdv-next/icons'
 import { projectSlogan, projectTitle } from '@/config'
 import LogoSvg from '@/components/common/LogoSvg.vue'
 import IconFont from '@/components/common/IconFont'
+import MiniProgramModal from '@/components/common/MiniProgramModal.vue'
 import useMythicShopStore from '@/store/modules/MythicShopStore'
 import type { MythicShopViewMode } from '@/store/modules/MythicShopStore'
 import type { Item } from '../types'
@@ -90,6 +96,7 @@ const viewOptions = [
     { label: '默认视图', value: 'default' },
     { label: 'LOL 客户端视图', value: 'lcu' }
 ]
+const miniProgramOpen = ref(false)
 
 // ==================== Composables ====================
 const shopData = useShopData()
@@ -272,6 +279,18 @@ onMounted(async () => {
                 <span v-if="updateTime" class="update-time">更新于 {{ updateTime }}</span>
             </div>
             <div class="header-right">
+                <a-tooltip title="微信扫码用轮换先知小程序查轮换">
+                    <a-button
+                        class="miniprogram-trigger-btn"
+                        :size="isMobile ? 'small' : 'middle'"
+                        @click="miniProgramOpen = true"
+                    >
+                        <template #icon>
+                            <QrcodeOutlined />
+                        </template>
+                        {{ isMobile ? '小程序' : '轮换先知小程序' }}
+                    </a-button>
+                </a-tooltip>
                 <a-segmented
                     v-model:value="viewMode"
                     class="view-segmented"
@@ -280,6 +299,7 @@ onMounted(async () => {
                 />
             </div>
         </header>
+        <MiniProgramModal v-model:open="miniProgramOpen" />
 
         <!-- 首次加载骨架屏（1:1 贴合真实双栏、工具栏、分组与商品卡片结构） -->
         <div v-if="loading && !shopDataRef" class="shop-content">
@@ -587,6 +607,12 @@ onMounted(async () => {
     flex-wrap: wrap;
     gap: 8px 14px;
     align-items: baseline;
+}
+
+.header-right {
+    display: flex;
+    gap: 8px;
+    align-items: center;
 }
 
 .clickable-header {
@@ -977,6 +1003,15 @@ onMounted(async () => {
 
     .header-right {
         width: 100%;
+
+        .miniprogram-trigger-btn {
+            flex-shrink: 0;
+        }
+
+        .view-segmented {
+            flex: 1;
+            min-width: 0;
+        }
     }
 
     .clickable-header {

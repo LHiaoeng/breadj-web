@@ -1,4 +1,10 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { ref } from 'vue'
+import MiniProgramModal from '@/components/common/MiniProgramModal.vue'
+import { WALLPAPER_SITE_FOOTER_URL } from '@/config/ecosystem'
+
+const miniProgramOpen = ref(false)
+</script>
 
 <template>
     <footer class="footer">
@@ -46,12 +52,23 @@
                     this project.
                 </p>
                 <p class="footer-links">
+                    <button
+                        type="button"
+                        class="footer-action-link"
+                        @click="miniProgramOpen = true"
+                    >
+                        轮换先知小程序
+                    </button>
+                    <a target="_blank" :href="WALLPAPER_SITE_FOOTER_URL" rel="noopener noreferrer"
+                        >面包集壁纸桌面端</a
+                    >
                     <a target="_blank" href="https://space.bilibili.com/307007305" rel="noreferrer"
                         >联系我们</a
                     >
                 </p>
             </div>
         </div>
+        <MiniProgramModal v-model:open="miniProgramOpen" />
     </footer>
 </template>
 
@@ -107,10 +124,21 @@ $height: 14px;
             }
         }
 
-        .footer-links a {
+        .footer-links a,
+        .footer-links .footer-action-link {
+            margin-inline: 5px;
+            padding: 0;
             color: #c9aa71;
+            font: inherit;
             text-decoration: none;
+            background: transparent;
+            border: 0;
+            cursor: pointer;
             transition: color 0.3s ease;
+
+            &:hover {
+                text-decoration: underline;
+            }
         }
     }
 }

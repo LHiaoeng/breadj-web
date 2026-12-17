@@ -2,12 +2,14 @@
 import { h, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { MenuProps } from 'antdv-next'
-import { MenuOutlined, ShopOutlined, BgColorsOutlined } from '@antdv-next/icons'
+import { MenuOutlined, ShopOutlined, BgColorsOutlined, QrcodeOutlined } from '@antdv-next/icons'
 import SettingDrawer from '@/components/SettingDrawer'
 import LogoSvg from '@/components/common/LogoSvg.vue'
+import MiniProgramModal from '@/components/common/MiniProgramModal.vue'
 import { projectTitle, projectSlogan } from '@/config'
 
 const settingDrawerRef = ref<{ open: boolean } | null>(null)
+const miniProgramOpen = ref(false)
 const router = useRouter()
 
 const showSettingDrawer = () => {
@@ -17,6 +19,10 @@ const showSettingDrawer = () => {
 }
 
 const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (String(key) === 'MiniProgram') {
+        miniProgramOpen.value = true
+        return
+    }
     const routeData = router.resolve({
         name: String(key)
     })
@@ -34,6 +40,14 @@ const lolDropdownMenu: MenuProps = {
             key: 'LolPrestigeChromaHub',
             icon: () => h(BgColorsOutlined),
             label: '臻彩藏馆'
+        },
+        {
+            type: 'divider'
+        },
+        {
+            key: 'MiniProgram',
+            icon: () => h(QrcodeOutlined),
+            label: '轮换先知小程序'
         }
     ],
     onClick: handleMenuClick
@@ -58,7 +72,17 @@ const lolDropdownMenu: MenuProps = {
                     </span>
                 </a-dropdown>
             </a-flex>
-            <a-flex justify="center" class="setting_wrapper">
+            <a-flex justify="center" align="center" class="setting_wrapper">
+                <a-tooltip title="轮换先知微信小程序" placement="bottomRight">
+                    <a-button
+                        type="text"
+                        class="setting-btn"
+                        aria-label="打开轮换先知微信小程序"
+                        @click="miniProgramOpen = true"
+                    >
+                        <QrcodeOutlined />
+                    </a-button>
+                </a-tooltip>
                 <a-tooltip title="偏好设置" placement="bottomRight">
                     <a-button
                         type="text"
@@ -73,6 +97,7 @@ const lolDropdownMenu: MenuProps = {
         </a-flex>
 
         <SettingDrawer ref="settingDrawerRef" />
+        <MiniProgramModal v-model:open="miniProgramOpen" />
     </header>
 </template>
 
