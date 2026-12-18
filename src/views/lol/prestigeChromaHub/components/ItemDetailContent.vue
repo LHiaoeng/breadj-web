@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PrestigeChroma } from '@/types/lol/prestige-chroma.d'
+import type { PrestigeChromaItem, PrestigeChromaRelation } from '@/types/lol/prestige-chroma.d'
 
 interface Props {
-    item: PrestigeChroma
+    item: PrestigeChromaItem
+    skinLines: PrestigeChromaRelation[]
+    universes: PrestigeChromaRelation[]
     categoryTagColor: string
     releaseDate?: string
     isMobile?: boolean
@@ -23,13 +25,13 @@ const descriptionStyles = {
 }
 
 const hasBasicInfo = computed(() =>
-    Boolean(props.item.heroName || props.item.cname || props.releaseDate)
+    Boolean(props.item.heroName || props.item.categoryName || props.releaseDate)
 )
 
 const loreSections = computed(() =>
     [
-        { key: 'skinLines', title: '皮肤系列', items: props.item.skinLines || [] },
-        { key: 'universes', title: '皮肤宇宙', items: props.item.universes || [] }
+        { key: 'skinLines', title: '皮肤系列', items: props.skinLines },
+        { key: 'universes', title: '皮肤宇宙', items: props.universes }
     ].filter((section) => section.items.length > 0)
 )
 </script>
@@ -43,8 +45,8 @@ const loreSections = computed(() =>
                     {{ item.heroName }}
                 </a-typography-link>
             </a-descriptions-item>
-            <a-descriptions-item v-if="item.cname" label="分类">
-                <a-tag :color="categoryTagColor" variant="filled">{{ item.cname }}</a-tag>
+            <a-descriptions-item v-if="item.categoryName" label="分类">
+                <a-tag :color="categoryTagColor" variant="filled">{{ item.categoryName }}</a-tag>
             </a-descriptions-item>
             <a-descriptions-item v-if="releaseDate" label="上线日期">
                 <a-typography-text>{{ releaseDate }}</a-typography-text>

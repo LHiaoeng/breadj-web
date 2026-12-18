@@ -56,18 +56,12 @@ const newChromaOnly = computed<boolean>({
 
 const selectedCids = computed(() => prestigeChromaStore.selectedCids)
 
-const categoryOptionsWithCount = computed(() =>
-    prestigeChromaStore.categoryOptions.map((option) => ({
-        ...option,
-        count: prestigeChromaStore.prestigeChromas.filter((chroma) => chroma.cid === option.value)
-            .length
-    }))
-)
+const categoryOptions = computed(() => prestigeChromaStore.categoryOptions)
 
-const totalCount = computed(() => prestigeChromaStore.prestigeChromas.length)
+const totalCount = computed(() => prestigeChromaStore.items.length)
 const filteredCount = computed(() => prestigeChromaStore.filteredPrestigeChromas.length)
 const newPrestigeChromasCount = computed(
-    () => prestigeChromaStore.prestigeChromas.filter((chroma) => chroma.isNew === 1).length
+    () => prestigeChromaStore.items.filter((item) => item.isNew).length
 )
 
 const isAllCategoriesSelected = computed(() => selectedCids.value.length === 0)
@@ -82,13 +76,12 @@ const selectAllCategories = () => {
     scrollToTop()
 }
 
-const toggleCategoryCid = (cid: string, checked: boolean) => {
+const toggleCategory = (categoryId: string, checked: boolean) => {
     const next = checked
-        ? Array.from(new Set([...selectedCids.value, cid]))
-        : selectedCids.value.filter((id) => id !== cid)
+        ? [...selectedCids.value, categoryId]
+        : selectedCids.value.filter((id) => id !== categoryId)
 
-    const allLen = prestigeChromaStore.categoryOptions.length
-    prestigeChromaStore.setSelectedCids(allLen > 0 && next.length >= allLen ? [] : next)
+    prestigeChromaStore.setSelectedCids(next)
     scrollToTop()
 }
 
@@ -176,11 +169,11 @@ const resetFilters = () => {
                         <span class="filter-chip-count">{{ totalCount }}</span>
                     </a-checkable-tag>
                     <a-checkable-tag
-                        v-for="option in categoryOptionsWithCount"
+                        v-for="option in categoryOptions"
                         :key="option.value"
                         class="filter-chip"
                         :checked="selectedCids.includes(option.value)"
-                        @change="(checked: boolean) => toggleCategoryCid(option.value, checked)"
+                        @change="(checked: boolean) => toggleCategory(option.value, checked)"
                     >
                         <span>{{ option.label }}</span>
                         <span class="filter-chip-count">{{ option.count }}</span>

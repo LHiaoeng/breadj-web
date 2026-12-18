@@ -3,15 +3,12 @@ import type { VNode } from 'vue'
 import type { MenuProps } from 'antdv-next'
 import { EyeOutlined, LinkOutlined, SearchOutlined } from '@antdv-next/icons'
 import IconFont from '@/components/common/IconFont'
-import type { PrestigeChroma } from '@/types/lol/prestige-chroma.d'
+import type { PrestigeChromaItem, PrestigeChromaRelation } from '@/types/lol/prestige-chroma.d'
 
 const TAG_PALETTE = ['purple', 'gold', 'magenta', 'blue', 'cyan', 'geekblue', 'volcano'] as const
 
-export const getChromaBigImageUrl = (instanceId: string): string =>
-    `https://game.gtimg.cn/images/lol/act/a20230715chromahub/skin/site3-${instanceId}.jpg`
-
-export const getCategoryTagColor = (cname?: string): string => {
-    const label = (cname || '').trim()
+export const getCategoryTagColor = (categoryName?: string | null): string => {
+    const label = (categoryName || '').trim()
     if (label.includes('炫金') || label.includes('神话')) return 'gold'
     if (label.includes('钻石')) return 'cyan'
     if (label.includes('生肖')) return 'volcano'
@@ -27,7 +24,7 @@ export const getCategoryTagColor = (cname?: string): string => {
     return TAG_PALETTE[Math.abs(hash) % TAG_PALETTE.length]
 }
 
-export const formatReleaseDate = (item: PrestigeChroma): string => {
+export const formatReleaseDate = (item: PrestigeChromaItem): string => {
     const raw = (item.startDate || item.startTime || '').trim()
     if (!raw) return ''
 
@@ -43,6 +40,8 @@ export const formatReleaseDate = (item: PrestigeChroma): string => {
 }
 
 interface ChromaActionHandlers {
+    skinLines: PrestigeChromaRelation[]
+    universes: PrestigeChromaRelation[]
     // eslint-disable-next-line no-unused-vars
     onPreview: (url: string) => void
     // eslint-disable-next-line no-unused-vars
@@ -59,13 +58,12 @@ interface ChromaActionEntry {
 }
 
 export const buildChromaMenuProps = (
-    item: PrestigeChroma,
+    item: PrestigeChromaItem,
     handlers: ChromaActionHandlers
 ): MenuProps => {
-    const bigImageUrl = getChromaBigImageUrl(item.instanceId)
-    const primarySkinLine = item.skinLines?.[0]
-    const primaryUniverse = item.universes?.[0]
-    const hasOfficialUrl = /^https?:\/\//i.test(item.jurl || '')
+    const primarySkinLine = handlers.skinLines[0]
+    const primaryUniverse = handlers.universes[0]
+    const { jumpUrl } = item
 
     const actions: ChromaActionEntry[] = [
         {
@@ -73,7 +71,7 @@ export const buildChromaMenuProps = (
             label: '查看高清原画',
             group: 'local',
             icon: () => h(EyeOutlined),
-            run: () => handlers.onPreview(bigImageUrl)
+            run: () => handlers.onPreview(item.previewUrl)
         }
     ]
 
@@ -132,13 +130,13 @@ export const buildChromaMenuProps = (
         }
     )
 
-    if (hasOfficialUrl) {
+    if (jumpUrl && /^https?:\/\//i.test(jumpUrl)) {
         actions.push({
             key: 'official',
             label: '打开官方介绍页',
             group: 'external',
             icon: () => h(LinkOutlined),
-            run: () => window.open(item.jurl, '_blank')
+            run: () => window.open(jumpUrl, '_blank', 'noopener,noreferrer')
         })
     }
 

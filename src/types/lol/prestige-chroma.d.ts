@@ -1,44 +1,58 @@
-/**
- * 臻彩藏馆接口定义
- */
+export type PrestigeChromaCategoryType = 'NEW' | 'ALL' | 'CATEGORY'
 
-// 皮肤系列
-export interface SkinLine {
-    id: number
+export interface PrestigeChromaCategory {
+    id: string
     name: string
-    description: string
+    type: PrestigeChromaCategoryType
+    count: number
+    showBadge: boolean
 }
 
-// 皮肤宇宙
-export interface SkinUniverse {
+export interface PrestigeChromaRelation {
     id: number
     name: string
-    description: string
+    engName?: string | null
+    description?: string | null
+    engDescription?: string | null
 }
 
-// 臻彩信息
-export interface PrestigeChroma {
+export interface PrestigeChromaItem {
+    id: number
+    gameVer?: string | null
+    rank?: number | null
     heroId: number
     heroName: string
+    heroNameEng?: string | null
     skinId: number
-    itemMark: number
-    disType: number
-    itemScore: number
-    itemName: string
     instanceId: string
-    disImg: number
-    imganimate: number
-    rank: number
-    startTime: string
-    endTime: string
-    startDate: string
-    jurl: string
-    cid: string
-    sid: string
-    timgUrl: string
-    tid: string
-    cname: string
-    isNew: number
-    skinLines: SkinLine[]
-    universes: SkinUniverse[]
+    itemName: string
+    itemNameEng?: string | null
+    description?: string | null
+    descriptionEng?: string | null
+    colors: string[]
+    sourceSkinId?: number | null
+    sourceSkinInstanceId?: string | null
+    sourceSkinName?: string | null
+    sourceSkinNameEng?: string | null
+    categoryId?: string | null
+    categoryName?: string | null
+    tagId?: string | null
+    tagImgUrl?: string | null
+    isNew: boolean
+    thumbnailUrl: string
+    mediumUrl: string
+    previewUrl: string
+    jumpUrl?: string | null
+    startDate?: string | null
+    startTime?: string | null
+    skinLineIds: number[]
+    universeIds: number[]
+}
+
+export interface PrestigeChromaCatalog {
+    total: number
+    categories: PrestigeChromaCategory[]
+    skinLines: PrestigeChromaRelation[]
+    universes: PrestigeChromaRelation[]
+    items: PrestigeChromaItem[]
 }

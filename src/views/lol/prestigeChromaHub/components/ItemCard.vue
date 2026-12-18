@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { InfoCircleOutlined, MoreOutlined } from '@antdv-next/icons'
-import type { PrestigeChroma } from '@/types/lol/prestige-chroma.d'
-import {
-    buildChromaMenuProps,
-    formatReleaseDate,
-    getCategoryTagColor,
-    getChromaBigImageUrl
-} from '../helpers'
+import usePrestigeChromaHubStore from '@/store/modules/PrestigeChromaHubStore'
+import type { PrestigeChromaItem } from '@/types/lol/prestige-chroma.d'
+import { buildChromaMenuProps, formatReleaseDate, getCategoryTagColor } from '../helpers'
 import ItemDetailContent from './ItemDetailContent.vue'
 
 interface Props {
-    item: PrestigeChroma
+    item: PrestigeChromaItem
     isMobile?: boolean
 }
 
@@ -23,11 +19,12 @@ const emit = defineEmits<{
     // eslint-disable-next-line no-unused-vars
     (e: 'filter-keyword', keyword: string): void
     // eslint-disable-next-line no-unused-vars
-    (e: 'open-detail', item: PrestigeChroma): void
+    (e: 'open-detail', item: PrestigeChromaItem): void
     // eslint-disable-next-line no-unused-vars
-    (e: 'open-actions', item: PrestigeChroma): void
+    (e: 'open-actions', item: PrestigeChromaItem): void
 }>()
 
+const prestigeChromaStore = usePrestigeChromaHubStore()
 const detailPopoverOpen = ref(false)
 
 watch(
@@ -49,8 +46,9 @@ const detailPopoverStyles = {
     }
 }
 
-const bigImageUrl = computed(() => getChromaBigImageUrl(props.item.instanceId))
-const categoryTagColor = computed(() => getCategoryTagColor(props.item.cname))
+const skinLines = computed(() => prestigeChromaStore.getSkinLines(props.item))
+const universes = computed(() => prestigeChromaStore.getUniverses(props.item))
+const categoryTagColor = computed(() => getCategoryTagColor(props.item.categoryName))
 const releaseDateFull = computed(() => formatReleaseDate(props.item))
 
 const handleFilterKeyword = (keyword: string) => {
@@ -61,6 +59,8 @@ const handleFilterKeyword = (keyword: string) => {
 
 const actionMenu = computed(() =>
     buildChromaMenuProps(props.item, {
+        skinLines: skinLines.value,
+        universes: universes.value,
         onPreview: (url) => emit('preview', url),
         onFilterKeyword: handleFilterKeyword
     })
@@ -72,23 +72,23 @@ const actionMenu = computed(() =>
         <template #cover>
             <div
                 class="image-container"
-                :class="{ 'has-badge': Boolean(item.timgUrl) }"
-                @click="emit('preview', bigImageUrl)"
+                :class="{ 'has-badge': Boolean(item.tagImgUrl) }"
+                @click="emit('preview', item.previewUrl)"
             >
-                <span v-if="item.isNew === 1" class="new-pill-badge">NEW</span>
+                <span v-if="item.isNew" class="new-pill-badge">NEW</span>
 
                 <img
-                    v-lazy="bigImageUrl"
+                    v-lazy="item.previewUrl"
                     :alt="item.itemName"
                     decoding="async"
                     class="cover-image"
                 />
 
                 <img
-                    v-if="item.timgUrl"
-                    :src="item.timgUrl"
-                    :alt="item.cname"
-                    :title="item.cname"
+                    v-if="item.tagImgUrl"
+                    :src="item.tagImgUrl"
+                    :alt="item.categoryName ?? ''"
+                    :title="item.categoryName ?? undefined"
                     loading="lazy"
                     decoding="async"
                     class="category-icon"
@@ -106,12 +106,12 @@ const actionMenu = computed(() =>
             <div class="card-footer">
                 <div class="footer-left">
                     <a-tag
-                        v-if="item.cname"
+                        v-if="item.categoryName"
                         :color="categoryTagColor"
                         variant="filled"
                         class="category-tag"
                     >
-                        {{ item.cname }}
+                        {{ item.categoryName }}
                     </a-tag>
                 </div>
 
@@ -149,6 +149,8 @@ const actionMenu = computed(() =>
                         <template #content>
                             <ItemDetailContent
                                 :item="item"
+                                :skin-lines="skinLines"
+                                :universes="universes"
                                 :category-tag-color="categoryTagColor"
                                 :release-date="releaseDateFull"
                                 @filter-keyword="handleFilterKeyword"

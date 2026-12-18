@@ -24,17 +24,6 @@ watch(isMobile, (mobile) => {
     }
 })
 
-// 兼容旧版 localStorage 全选持久化数据：全选时归一化为空数组表示“全部”
-watch(
-    () => prestigeChromaStore.categoryOptions.length,
-    (allLen) => {
-        if (allLen > 0 && prestigeChromaStore.selectedCids.length >= allLen) {
-            prestigeChromaStore.setSelectedCids([])
-        }
-    },
-    { immediate: true }
-)
-
 onMounted(() => {
     if (route.query.k) {
         const keyword = Array.isArray(route.query.k) ? route.query.k[0] : route.query.k

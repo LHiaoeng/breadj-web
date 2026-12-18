@@ -1,12 +1,7 @@
-import request, { ApiResponse } from '@/utils/request'
-import { PrestigeChroma } from '@/types/lol/prestige-chroma.d'
+import request from '@/utils/request'
+import type { ApiResponse } from '@/utils/request'
+import type { PrestigeChromaCatalog } from '@/types/lol/prestige-chroma.d'
 
-const getList = async (): Promise<ApiResponse<PrestigeChroma[]>> => {
-    return request.get('/lol/prestige-chromas')
+export default function getList(): Promise<ApiResponse<PrestigeChromaCatalog>> {
+    return request.get('/lol/prestige-chromas/v2')
 }
-
-const getUpdateList = async (): Promise<ApiResponse<PrestigeChroma[]>> => {
-    return request.get('/lol/prestige-chromas/updates')
-}
-
-export { getList, getUpdateList }

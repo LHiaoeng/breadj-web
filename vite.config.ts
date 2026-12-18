@@ -92,7 +92,7 @@ export default defineConfig(({ mode, command }) => {
             proxy: {
                 '/rest': {
                     // target: 'http://localhost:9527',
-                    target: 'https://www.breadj.com',
+                    target: 'https://api.breadj.com',
                     changeOrigin: true
                     // secure: false
                     // rewrite: (path) => path.replace(/^\/api/, '')

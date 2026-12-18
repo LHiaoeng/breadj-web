@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { message } from 'antdv-next'
+import type { MenuProps } from 'antdv-next'
 import { InfoCircleOutlined } from '@antdv-next/icons'
-import { getList } from '@/api/lol/prestigeChroma'
+import getList from '@/api/lol/prestigeChroma'
 import usePrestigeChromaHubStore from '@/store/modules/PrestigeChromaHubStore'
-import type { PrestigeChroma } from '@/types/lol/prestige-chroma.d'
+import type { PrestigeChromaItem, PrestigeChromaRelation } from '@/types/lol/prestige-chroma.d'
 import { buildChromaMenuProps, formatReleaseDate, getCategoryTagColor } from '../helpers'
 import ItemCard from './ItemCard.vue'
 import ItemCardSkeleton from './ItemCardSkeleton.vue'
@@ -22,15 +23,15 @@ interface GroupedSection {
     count: number
     popoverTitle?: string
     description?: string
-    items: PrestigeChroma[]
+    items: PrestigeChromaItem[]
 }
 
 const prestigeChromaStore = usePrestigeChromaHubStore()
 
 const previewUrl = ref('')
 const previewOpen = ref(false)
-const activeDetailItem = ref<PrestigeChroma | null>(null)
-const activeActionItem = ref<PrestigeChroma | null>(null)
+const activeDetailItem = ref<PrestigeChromaItem | null>(null)
+const activeActionItem = ref<PrestigeChromaItem | null>(null)
 
 watch(
     () => props.isMobile,
@@ -85,6 +86,8 @@ const handleFilterKeyword = (keyword: string) => {
 const activeActionMenu = computed(() => {
     if (!activeActionItem.value) return null
     return buildChromaMenuProps(activeActionItem.value, {
+        skinLines: prestigeChromaStore.getSkinLines(activeActionItem.value),
+        universes: prestigeChromaStore.getUniverses(activeActionItem.value),
         onPreview: handlePreview,
         onFilterKeyword: handleFilterKeyword,
         onAfterAction: () => {
@@ -93,8 +96,8 @@ const activeActionMenu = computed(() => {
     })
 })
 
-const handleMobileActionClick = (info: { key: string | number }) => {
-    activeActionMenu.value?.onClick?.(info as never)
+const handleMobileActionClick: MenuProps['onClick'] = (info) => {
+    activeActionMenu.value?.onClick?.(info)
 }
 
 const fetchData = async () => {
@@ -102,7 +105,9 @@ const fetchData = async () => {
         prestigeChromaStore.setLoading(true)
         const res = await getList()
         if (res.code === 200) {
-            prestigeChromaStore.setPrestigeChromas(res.data || [])
+            prestigeChromaStore.setCatalog(
+                res.data ?? { total: 0, categories: [], skinLines: [], universes: [], items: [] }
+            )
         } else {
             message.error(res.message || '获取数据失败')
         }
@@ -134,14 +139,14 @@ const isGrouped = computed(
 )
 
 const mapLoreSections = (
-    raw: Array<[number, PrestigeChroma[]]>,
-    kind: 'skinLines' | 'universes',
+    raw: Array<[number, PrestigeChromaItem[]]>,
+    relations: Map<number, PrestigeChromaRelation>,
     keyPrefix: string,
     suffix: string,
     fallbackName: string
 ): GroupedSection[] =>
     raw.map(([groupId, chromas]) => {
-        const matched = chromas[0]?.[kind]?.find((entry) => entry.id === groupId)
+        const matched = relations.get(groupId)
         const name = matched?.name || fallbackName
         return {
             key: `${keyPrefix}-${groupId}`,
@@ -158,8 +163,8 @@ const groupedSections = computed<GroupedSection[]>(() => {
         const raw =
             prestigeChromaStore.sortType === 'heroIdAsc' ||
             prestigeChromaStore.sortType === 'heroIdDesc'
-                ? (prestigeChromaStore.sortedByHeroId as Array<[number, PrestigeChroma[]]>)
-                : (prestigeChromaStore.sortedByHeroCount as Array<[number, PrestigeChroma[]]>)
+                ? prestigeChromaStore.sortedByHeroId
+                : prestigeChromaStore.sortedByHeroCount
 
         return raw.map(([heroId, chromas]) => ({
             key: `hero-${heroId}`,
@@ -171,8 +176,8 @@ const groupedSections = computed<GroupedSection[]>(() => {
 
     if (isGroupedBySkinLine.value) {
         return mapLoreSections(
-            prestigeChromaStore.sortedBySkinLine as Array<[number, PrestigeChroma[]]>,
-            'skinLines',
+            prestigeChromaStore.sortedBySkinLine,
+            prestigeChromaStore.skinLineMap,
             'line',
             '系列',
             '未知系列'
@@ -181,8 +186,8 @@ const groupedSections = computed<GroupedSection[]>(() => {
 
     if (isGroupedByUniverse.value) {
         return mapLoreSections(
-            prestigeChromaStore.sortedByUniverse as Array<[number, PrestigeChroma[]]>,
-            'universes',
+            prestigeChromaStore.sortedByUniverse,
+            prestigeChromaStore.universeMap,
             'universe',
             '宇宙',
             '未知宇宙'
@@ -328,7 +333,9 @@ onMounted(() => {
             <ItemDetailContent
                 v-if="activeDetailItem"
                 :item="activeDetailItem"
-                :category-tag-color="getCategoryTagColor(activeDetailItem.cname)"
+                :skin-lines="prestigeChromaStore.getSkinLines(activeDetailItem)"
+                :universes="prestigeChromaStore.getUniverses(activeDetailItem)"
+                :category-tag-color="getCategoryTagColor(activeDetailItem.categoryName)"
                 :release-date="formatReleaseDate(activeDetailItem)"
                 is-mobile
                 @filter-keyword="handleFilterKeyword"
